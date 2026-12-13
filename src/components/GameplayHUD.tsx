@@ -18,6 +18,7 @@ import {
   SprintRunnerIcon,
   ThiefMaskIcon,
 } from './GameIcons';
+import { detectControlScale } from '../game/controls';
 import { VirtualJoystick, type ControlScale } from './VirtualJoystick';
 
 export interface HudSnapshot {
@@ -64,17 +65,12 @@ function formatTimer(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function detectControlScale(): ControlScale {
+function getCurrentControlScale(): ControlScale {
   if (typeof window === 'undefined') return 'desktop';
-  const w = window.innerWidth;
-  const h = window.innerHeight;
   const isCoarse =
-    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-
-  if (h <= 520) return 'mobile-landscape';
-  if (w < 640) return 'mobile-portrait';
-  if (w <= 1220 || isCoarse) return 'tablet';
-  return 'desktop';
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    navigator.maxTouchPoints > 0;
+  return detectControlScale(window.innerWidth, window.innerHeight, isCoarse);
 }
 
 interface ArcGeometry {
@@ -88,36 +84,52 @@ interface ArcGeometry {
   secBTop: { right: number; bottom: number };
 }
 
+/**
+ * Ergonomic radial thumb-arc presets calibrated to mirror VirtualJoystick's left-thumb
+ * pocket on every touch form factor (Phone Portrait, Phone Landscape, Tablet Portrait,
+ * Tablet Landscape), keeping all buttons lifted off gesture bars & curved bezels with
+ * crisp center-to-center spacing so rapid taps never misfire.
+ */
 const ARC_GEOMETRY: Record<Exclude<ControlScale, 'desktop'>, ArcGeometry> = {
-  'mobile-landscape': {
-    containerW: 162,
-    containerH: 148,
-    offsetRight: 24,
-    offsetBottom: 18,
-    primarySize: 76,
-    secondarySize: 60,
-    secALeft: { right: 92, bottom: 4 },
-    secBTop: { right: 66, bottom: 78 },
-  },
   'mobile-portrait': {
-    containerW: 168,
-    containerH: 156,
-    offsetRight: 20,
-    offsetBottom: 30,
-    primarySize: 82,
-    secondarySize: 64,
-    secALeft: { right: 98, bottom: 6 },
-    secBTop: { right: 72, bottom: 86 },
+    containerW: 158,
+    containerH: 162,
+    offsetRight: 22,
+    offsetBottom: 56,
+    primarySize: 80,
+    secondarySize: 60,
+    secALeft: { right: 90, bottom: 20 },
+    secBTop: { right: 32, bottom: 92 },
   },
-  tablet: {
-    containerW: 194,
-    containerH: 182,
+  'mobile-landscape': {
+    containerW: 156,
+    containerH: 156,
     offsetRight: 40,
-    offsetBottom: 40,
-    primarySize: 94,
-    secondarySize: 72,
-    secALeft: { right: 112, bottom: 8 },
-    secBTop: { right: 82, bottom: 100 },
+    offsetBottom: 28,
+    primarySize: 78,
+    secondarySize: 58,
+    secALeft: { right: 88, bottom: 18 },
+    secBTop: { right: 32, bottom: 88 },
+  },
+  'tablet-portrait': {
+    containerW: 184,
+    containerH: 186,
+    offsetRight: 44,
+    offsetBottom: 78,
+    primarySize: 92,
+    secondarySize: 68,
+    secALeft: { right: 104, bottom: 24 },
+    secBTop: { right: 38, bottom: 106 },
+  },
+  'tablet-landscape': {
+    containerW: 184,
+    containerH: 186,
+    offsetRight: 52,
+    offsetBottom: 58,
+    primarySize: 92,
+    secondarySize: 68,
+    secALeft: { right: 104, bottom: 24 },
+    secBTop: { right: 38, bottom: 106 },
   },
 };
 
@@ -148,6 +160,7 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
   onTrigger,
   children,
 }) => {
+  const [pressed, setPressed] = useState(false);
   const onCooldown = cooldownLeft > 0.05;
   const pct = onCooldown ? Math.min(1, cooldownLeft / Math.max(0.1, cooldownMax)) : 0;
   const r = size / 2 - 4;
@@ -161,30 +174,42 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
       onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        setPressed(true);
+        if (!onCooldown && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(primary ? 16 : 10);
+          } catch {
+            // ignore unsupported haptics
+          }
+        }
         onTrigger();
       }}
+      onPointerUp={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
       onClick={(e) => {
         e.currentTarget.blur();
       }}
-      className="pointer-events-auto relative rounded-full flex flex-col items-center justify-center touch-none select-none transition-transform active:scale-92"
+      className="pointer-events-auto relative rounded-full flex flex-col items-center justify-center touch-none select-none transition-transform duration-75"
       style={{
         width: size,
         height: size,
+        transform: pressed ? 'scale(0.91)' : 'scale(1)',
         background: primary
           ? highlight
             ? 'linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #ea580c 100%)'
             : 'linear-gradient(180deg, #fbbf24 0%, #d97706 100%)'
           : active
             ? 'linear-gradient(180deg, #38bdf8 0%, #2563eb 100%)'
-            : 'rgba(13, 19, 36, 0.9)',
+            : 'rgba(13, 19, 36, 0.86)',
         border: primary
           ? '3.5px solid #ffffff'
           : active
             ? '3px solid #fde047'
-            : '3px solid rgba(255, 255, 255, 0.85)',
+            : '2.5px solid rgba(255, 255, 255, 0.82)',
         boxShadow: highlight
           ? '0 0 0 4px rgba(253, 224, 71, 0.55), 0 8px 18px rgba(0,0,0,0.55)'
-          : '0 6px 16px rgba(0, 0, 0, 0.52)',
+          : '0 6px 16px rgba(0, 0, 0, 0.5)',
         opacity: onCooldown ? 0.72 : 1,
       }}
     >
@@ -258,10 +283,10 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
   onTriggerSecondary,
   onTriggerAction,
 }) => {
-  const [controlScale, setControlScale] = useState<ControlScale>(() => detectControlScale());
+  const [controlScale, setControlScale] = useState<ControlScale>(() => getCurrentControlScale());
 
   useEffect(() => {
-    const update = () => setControlScale(detectControlScale());
+    const update = () => setControlScale(getCurrentControlScale());
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
@@ -438,8 +463,10 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
       {isTouchLayout ? (
         (() => {
           const g = ARC_GEOMETRY[controlScale];
-          const secIconClass = controlScale === 'tablet' ? 'w-6 h-6' : 'w-5 h-5';
-          const priIconClass = controlScale === 'tablet' ? 'w-9 h-9' : 'w-8 h-8';
+          const isTablet =
+            controlScale === 'tablet-portrait' || controlScale === 'tablet-landscape';
+          const secIconClass = isTablet ? 'w-6 h-6' : 'w-5 h-5';
+          const priIconClass = isTablet ? 'w-9 h-9' : 'w-8 h-8';
 
           return (
             <div

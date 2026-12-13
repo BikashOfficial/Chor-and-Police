@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hasLineOfSight, isPositionClear, moveWithCollisions } from './collision';
+import { computeJoystickStep, detectControlScale } from './controls';
 import { getMapById, MAP_LIST, validateMapConnectivity } from './maps';
 import { findPath } from './pathfinding';
 import {
@@ -355,4 +356,27 @@ test('1v1 rematch swaps Thief to Police and Police to Thief including auto-assig
   ]);
   assert.equal(lobbyPlayers[0].role, 'police');
   assert.equal(lobbyPlayers[1].role, 'thief');
+});
+
+test('touch control presets classify phones, tablets, and desktop accurately and joystick soft-leash works', () => {
+  assert.equal(detectControlScale(390, 844, true), 'mobile-portrait');
+  assert.equal(detectControlScale(844, 390, true), 'mobile-landscape');
+  assert.equal(detectControlScale(768, 1024, true), 'tablet-portrait');
+  assert.equal(detectControlScale(1024, 768, true), 'tablet-landscape');
+  assert.equal(detectControlScale(1366, 1024, true), 'tablet-landscape');
+  assert.equal(detectControlScale(1440, 900, false), 'desktop');
+
+  const bounds = { minX: 60, maxX: 300, minY: 400, maxY: 800 };
+
+  // Within deadzone -> zero movement
+  const dead = computeJoystickStep(120, 650, 122, 651, 44, bounds);
+  assert.equal(dead.moveX, 0);
+  assert.equal(dead.moveY, 0);
+
+  // Beyond soft leash -> origin smoothly follows toward thumb while staying clamped inside bounds
+  const pulled = computeJoystickStep(120, 650, 220, 650, 44, bounds);
+  assert.ok(pulled.originX > 120, 'Soft leash should pull origin toward far drag');
+  assert.ok(pulled.originX <= bounds.maxX);
+  assert.equal(pulled.magnitude, 1);
+  assert.ok(pulled.moveX > 0.99);
 });
