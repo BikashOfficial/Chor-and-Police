@@ -6,7 +6,9 @@ import {
   DEFAULT_CUSTOMIZATION,
   generateMatchSeed,
   getModePlayerSetup,
+  isOneVsOneMode,
   SEED_LEADERBOARD,
+  swapLobbyRolesFromLastMatch,
 } from './src/game/rules.ts';
 import {
   createMatchSimulation,
@@ -503,6 +505,9 @@ async function bootstrapServer() {
       if (!code) return;
       const room = rooms.get(code);
       if (!room) return;
+      if (isOneVsOneMode(room.mode)) {
+        swapLobbyRolesFromLastMatch(room.players.values(), room.sim?.state.players);
+      }
       startRoomMatch(io, room);
     });
 

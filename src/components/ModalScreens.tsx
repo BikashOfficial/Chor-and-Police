@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   Coins,
   Crown,
@@ -13,7 +14,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { MAP_LIST } from '../game/maps';
-import { COSMETIC_CATALOG, getModePlayerSetup } from '../game/rules';
+import {
+  COSMETIC_CATALOG,
+  getModePlayerSetup,
+  getOppositeRole,
+  isOneVsOneMode,
+} from '../game/rules';
 import type {
   LeaderboardEntry,
   MatchResultSummary,
@@ -53,10 +59,13 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
       selfRow.id === result.winnerPlayerId ||
       !selfRow.captured);
 
+  const is1v1 = isOneVsOneMode(result.mode);
+  const nextRole = selfRow ? getOppositeRole(selfRow.role) : 'police';
+  const nextRoleLabel = nextRole === 'police' ? 'Police' : 'Thief';
   const confettiColors = ['#fbbf24', '#38bdf8', '#4ade80', '#f472b6', '#a78bfa'];
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#070b18]/92 flex items-center justify-center p-3 pr-14 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-40 bg-[#070b18]/92 flex items-center justify-center p-3 pt-14 sm:p-4 overflow-y-auto">
       {/* Lightweight CSS Confetti Celebration for Winners */}
       {isVictory && (
         <div className="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
@@ -178,34 +187,66 @@ export const ResultsScreen: React.FC<ResultsScreenProps> = ({
           <span>Total Balance: {profile.coins.toLocaleString()} Coins</span>
         </div>
 
+        {/* 1v1 Role-Swap Notice */}
+        {is1v1 && (
+          <div className="mt-4 px-3.5 py-2 rounded-xl bg-amber-400/10 border border-amber-400/35 flex items-center justify-center gap-2 text-xs font-bold text-amber-200">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>
+              Rematch swaps sides: Thief becomes Police &amp; Police becomes Thief
+            </span>
+          </div>
+        )}
+
         {/* Action CTAs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-5">
-          <button
-            type="button"
-            data-start="true"
-            onClick={onPlayAgain}
-            className="game-btn-gold py-3 rounded-2xl font-display text-base font-extrabold text-[#0b1020] flex items-center justify-center gap-2"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Play Again</span>
-          </button>
+        {is1v1 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+            <button
+              type="button"
+              data-start="true"
+              onClick={onRematch}
+              className="game-btn-gold py-3 rounded-2xl font-display text-base font-extrabold text-[#0b1020] flex items-center justify-center gap-2"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+              <span>Rematch · Play as {nextRoleLabel}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={isOnline ? onRematch : onPlayAgain}
-            className="game-btn-blue py-3 rounded-2xl font-display text-base font-bold text-white"
-          >
-            Rematch
-          </button>
+            <button
+              type="button"
+              onClick={onMainMenu}
+              className="game-btn-dark py-3 rounded-2xl font-display text-base font-bold text-white"
+            >
+              Main Menu
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-5">
+            <button
+              type="button"
+              data-start="true"
+              onClick={onPlayAgain}
+              className="game-btn-gold py-3 rounded-2xl font-display text-base font-extrabold text-[#0b1020] flex items-center justify-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Play Again</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={onMainMenu}
-            className="game-btn-dark py-3 rounded-2xl font-display text-base font-bold text-white"
-          >
-            Main Menu
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={isOnline ? onRematch : onPlayAgain}
+              className="game-btn-blue py-3 rounded-2xl font-display text-base font-bold text-white"
+            >
+              Rematch
+            </button>
+
+            <button
+              type="button"
+              onClick={onMainMenu}
+              className="game-btn-dark py-3 rounded-2xl font-display text-base font-bold text-white"
+            >
+              Main Menu
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -221,7 +262,7 @@ export const LeaderboardScreen: React.FC<{
     roleFilter === 'all' ? entries : entries.filter((e) => e.role === roleFilter);
 
   return (
-    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pr-14 sm:p-4">
+    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pt-14 sm:p-4">
       <div className="game-panel rounded-3xl w-full max-w-3xl p-4 sm:p-6 max-h-[92dvh] flex flex-col">
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-700/70">
           <div className="flex items-center gap-3">
@@ -319,7 +360,7 @@ export const CustomizeScreen: React.FC<{
   const items = COSMETIC_CATALOG.filter((c) => c.category === tab);
 
   return (
-    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pr-14 sm:p-4">
+    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pt-14 sm:p-4">
       <div className="game-panel rounded-3xl w-full max-w-3xl p-4 sm:p-6 max-h-[92dvh] flex flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-700/70">
           <div className="flex items-center gap-3">
@@ -448,7 +489,7 @@ export const SettingsScreen: React.FC<{
   onBack: () => void;
 }> = ({ settings, playerName, onUpdateSettings, onUpdatePlayerName, onBack }) => {
   return (
-    <div className="fixed inset-0 z-50 bg-[#080d1c]/90 flex items-center justify-center p-3 pr-14 sm:p-4">
+    <div className="fixed inset-0 z-50 bg-[#080d1c]/90 flex items-center justify-center p-3 pt-14 sm:p-4">
       <div className="game-panel rounded-3xl w-full max-w-lg p-4 sm:p-6 max-h-[94dvh] overflow-y-auto">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-700/70">
           <button
@@ -594,7 +635,7 @@ export const SettingsScreen: React.FC<{
 /* ---------------- 19. HOW TO PLAY TUTORIAL ---------------- */
 export const TutorialScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   return (
-    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pr-14 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pt-14 sm:p-4 overflow-y-auto">
       <div className="game-panel rounded-3xl w-full max-w-3xl p-4 sm:p-6 max-h-[94dvh] overflow-y-auto">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-700/70">
           <button

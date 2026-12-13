@@ -3,6 +3,8 @@ import {
   DEFAULT_CUSTOMIZATION,
   generateMatchSeed,
   getModePlayerSetup,
+  isOneVsOneMode,
+  swapLobbyRolesFromLastMatch,
 } from './rules';
 import {
   createMatchSimulation,
@@ -330,7 +332,7 @@ export class P2PRoomManager {
         if (typeof msg.ready === 'boolean') p.ready = msg.ready;
         this.broadcastRoom();
       } else if (msg.type === 'room:rematch') {
-        this.startHostMatch();
+        this.triggerHostRematch();
       } else if (msg.type === 'match:input') {
         this.recordInput(guestId, msg.input);
       }
@@ -605,9 +607,16 @@ export class P2PRoomManager {
     }
   }
 
+  private triggerHostRematch() {
+    if (isOneVsOneMode(this.mode)) {
+      swapLobbyRolesFromLastMatch(this.players.values(), this.sim?.state.players);
+    }
+    this.startHostMatch();
+  }
+
   public rematchRoom() {
     if (this.isHost) {
-      this.startHostMatch();
+      this.triggerHostRematch();
     } else if (this.hostConn?.open) {
       this.hostConn.send({ type: 'room:rematch' } satisfies P2PMessage);
     }

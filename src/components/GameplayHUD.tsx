@@ -281,7 +281,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
       {/* TOP BAR: Compact perimeter clusters (NO minimap!) */}
       <div className="relative z-30 flex items-start justify-between gap-1.5 sm:gap-2 w-full">
         {/* Top-Left: Pause, Settings, Mute & Role Banner */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             tabIndex={-1}
@@ -290,9 +290,9 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
               e.currentTarget.blur();
               onPauseToggle();
             }}
-            className="pointer-events-auto game-btn-gold w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-[#0b1020]"
+            className="pointer-events-auto game-btn-gold w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-[#0b1020]"
           >
-            <Pause className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
+            <Pause className="w-3.5 h-3.5 sm:w-5 sm:h-5 fill-current" />
           </button>
 
           <button
@@ -303,9 +303,9 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
               e.currentTarget.blur();
               onOpenSettings();
             }}
-            className="pointer-events-auto game-btn-gold w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-[#0b1020]"
+            className="pointer-events-auto game-btn-gold w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-[#0b1020]"
           >
-            <Settings className="w-4 h-4 sm:w-5 sm:h-5" />
+            <Settings className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
           </button>
 
           <button
@@ -316,12 +316,12 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
               e.currentTarget.blur();
               onToggleMute();
             }}
-            className="pointer-events-auto game-btn-dark w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white"
+            className="pointer-events-auto game-btn-dark w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white"
           >
             {settings.muted ? (
-              <VolumeX className="w-4 h-4 text-rose-400" />
+              <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400" />
             ) : (
-              <Volume2 className="w-4 h-4 text-amber-300" />
+              <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
             )}
           </button>
 
@@ -366,17 +366,17 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
           </span>
         </div>
 
-        {/* Top-Right: Cash Collected, Remaining Bundles, Active Players */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* Top-Right: Cash Collected, Remaining Bundles, Active Players (clears top-right toggle) */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0 pr-11 sm:pr-12">
           <div
             data-testid="hud-cash"
-            className="hud-pill-dark rounded-full px-2.5 sm:px-4 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2"
+            className="hud-pill-dark rounded-full px-2 sm:px-4 py-1 sm:py-1.5 flex items-center gap-1 sm:gap-2"
             style={{
               borderColor: isPolice ? 'rgba(255,255,255,0.8)' : '#fbbf24',
             }}
           >
-            <CashBundleIcon className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-            <div className="flex items-baseline gap-1.5 sm:gap-2 whitespace-nowrap">
+            <CashBundleIcon className="w-4 h-4 sm:w-6 sm:h-6 shrink-0" />
+            <div className="flex items-baseline gap-1 sm:gap-2 whitespace-nowrap">
               {!isPolice && (
                 <span className="font-mono-num font-extrabold text-xs sm:text-base text-emerald-300">
                   ${hud.cashCollected.toLocaleString()}
@@ -390,7 +390,7 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
 
           <div
             data-testid="hud-players"
-            className="hud-pill-dark rounded-full px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1 sm:gap-1.5"
+            className="hidden sm:flex hud-pill-dark rounded-full px-2 sm:px-3 py-1 sm:py-1.5 items-center gap-1 sm:gap-1.5"
           >
             <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300" />
             <span className="font-mono-num font-bold text-[11px] sm:text-sm text-white">

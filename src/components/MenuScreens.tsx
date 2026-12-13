@@ -77,7 +77,7 @@ export const MainMenuScreen: React.FC<MainMenuProps> = ({
   onOpenScreen,
 }) => {
   return (
-    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between hud-safe-pad sm:p-6">
+    <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between hud-safe-pad">
       {/* Left gradient scrim so title & buttons sit cleanly over calm dark negative space */}
       <div
         className="fixed inset-y-0 left-0 w-full sm:w-[480px] pointer-events-none"
@@ -125,8 +125,8 @@ export const MainMenuScreen: React.FC<MainMenuProps> = ({
           </button>
         </div>
 
-        {/* Profile Coins & Level summary */}
-        <div className="pointer-events-auto hud-pill-dark rounded-full px-3 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-3 min-w-0">
+        {/* Profile Coins & Level summary (clears top-right fullscreen toggle) */}
+        <div className="pointer-events-auto hud-pill-dark rounded-full px-3 sm:px-4 py-1 sm:py-1.5 flex items-center gap-2 sm:gap-3 min-w-0 mr-11 sm:mr-12">
           <span className="font-display font-bold text-xs sm:text-sm text-white truncate max-w-[96px] sm:max-w-none">
             {profile.playerName}
           </span>
@@ -142,7 +142,7 @@ export const MainMenuScreen: React.FC<MainMenuProps> = ({
       </div>
 
       {/* Main Left-Anchored Logo & Action Stack */}
-      <div className="relative z-10 flex-1 flex items-center justify-center sm:justify-start pr-12 sm:pr-0">
+      <div className="relative z-10 flex-1 flex items-center justify-center sm:justify-start">
         <div className="pointer-events-auto menu-stack-responsive w-full max-w-[340px] sm:max-w-[360px] flex flex-col items-center sm:items-start gap-2.5 sm:gap-3">
           <TitleLogoSVG className="menu-logo-responsive w-full max-w-[270px] sm:max-w-[330px] h-auto sm:-ml-2" />
 
@@ -279,7 +279,7 @@ export const PlaySetupScreen: React.FC<PlaySetupProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-30 bg-[#080d1c]/88 flex items-center justify-center p-2.5 pr-14 sm:p-6 overflow-y-auto">
+    <div className="fixed inset-0 z-30 bg-[#080d1c]/88 flex items-center justify-center p-2.5 pt-14 sm:p-6 overflow-y-auto">
       <div className="game-panel rounded-3xl w-full max-w-4xl p-4 sm:p-6 flex flex-col max-h-[94dvh]">
         {/* Header */}
         <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-700/70">
@@ -649,7 +649,7 @@ export const MultiplayerScreens: React.FC<MultiplayerScreensProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pr-14 sm:p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-30 bg-[#080d1c]/90 flex items-center justify-center p-3 pt-14 sm:p-4 overflow-y-auto">
       <div className="game-panel rounded-3xl w-full max-w-2xl p-4 sm:p-6 max-h-[94dvh] overflow-y-auto">
         <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-700/70">
           <div className="flex items-center gap-3">

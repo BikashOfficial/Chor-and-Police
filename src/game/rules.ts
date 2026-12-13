@@ -6,6 +6,7 @@ import type {
   Difficulty,
   GameMode,
   LeaderboardEntry,
+  LobbyPlayer,
   MapDefinition,
   MatchResultSummary,
   PlayerCustomization,
@@ -730,5 +731,39 @@ export function getModePlayerSetup(mode: GameMode): {
         label: 'Classic 1v1',
         description: '1 Police Officer hunts 1 Master Thief in a tense 2-minute heist.',
       };
+  }
+}
+
+export function isOneVsOneMode(mode: GameMode): boolean {
+  const setup = getModePlayerSetup(mode);
+  return setup.policeCount === 1 && setup.thiefCount === 1;
+}
+
+export function getOppositeRole(role: Role): Role {
+  return role === 'police' ? 'thief' : 'police';
+}
+
+/**
+ * Swaps each lobby player's role (police <-> thief) based on the actual role they played
+ * in the completed 1v1 match so rematches cleanly alternate Thief and Police.
+ */
+export function swapLobbyRolesFromLastMatch(
+  lobbyPlayers: Iterable<LobbyPlayer>,
+  previousSimPlayers?: ReadonlyArray<{ id: string; role: Role }>,
+): void {
+  const prevRoleById = new Map<string, Role>();
+  if (previousSimPlayers) {
+    for (const p of previousSimPlayers) {
+      prevRoleById.set(p.id, p.role);
+    }
+  }
+
+  for (const player of lobbyPlayers) {
+    const lastRole = prevRoleById.get(player.id);
+    if (lastRole) {
+      player.role = getOppositeRole(lastRole);
+    } else if (player.role === 'police' || player.role === 'thief') {
+      player.role = getOppositeRole(player.role);
+    }
   }
 }

@@ -17,7 +17,13 @@ import {
 import { ViewportControls } from './components/ViewportControls';
 import { gameAudio } from './game/audio';
 import { multiplayerClient } from './game/multiplayer';
-import { COSMETIC_CATALOG, DEFAULT_CUSTOMIZATION, getModePlayerSetup } from './game/rules';
+import {
+  COSMETIC_CATALOG,
+  DEFAULT_CUSTOMIZATION,
+  getModePlayerSetup,
+  getOppositeRole,
+  isOneVsOneMode,
+} from './game/rules';
 import type { PlayerSpawnConfig } from './game/simulation';
 import {
   loadLocalLeaderboard,
@@ -95,7 +101,6 @@ export default function App() {
   const [initialOnlineState, setInitialOnlineState] = useState<SimState | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(() => createInitialHud(paramRole, autostart));
   const [matchResult, setMatchResult] = useState<MatchResultSummary | null>(null);
-  const [minimized, setMinimized] = useState<boolean>(false);
   const [immersive, setImmersive] = useState<boolean>(false);
 
   // Multiplayer room & matchmaking state
@@ -151,7 +156,7 @@ export default function App() {
 
   // Manage background stealth music
   useEffect(() => {
-    if ((screen === 'gameplay' || screen === 'countdown') && !paused && !minimized) {
+    if ((screen === 'gameplay' || screen === 'countdown') && !paused) {
       gameAudio.startMusic();
     } else {
       gameAudio.stopMusic();
@@ -159,7 +164,7 @@ export default function App() {
     return () => {
       gameAudio.stopMusic();
     };
-  }, [screen, paused, minimized]);
+  }, [screen, paused]);
 
   // Build local offline roster based on selected mode & role
   const offlineRoster = useMemo<PlayerSpawnConfig[]>(() => {
@@ -238,7 +243,9 @@ export default function App() {
         setSelectedMode(payload.state.mode);
         setInitialOnlineState(payload.state);
         const me = payload.state.players.find((p) => p.id === payload.selfId);
-        setHud(createInitialHud(me?.role ?? 'thief'));
+        const assignedRole = me?.role ?? 'thief';
+        setSelectedRole(assignedRole);
+        setHud(createInitialHud(assignedRole));
         setCanvasMode('online');
         setSkipCountdown(false);
         setMatchResult(null);
@@ -467,7 +474,6 @@ export default function App() {
   return (
     <main
       data-fullscreen={immersive ? 'true' : 'false'}
-      data-minimized={minimized ? 'true' : 'false'}
       className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b1020] select-none touch-none"
     >
       {/* Isolated 60 FPS Canvas Layer (runs live showcase on menu & active game during matches) */}
@@ -481,7 +487,7 @@ export default function App() {
         roster={offlineRoster}
         selfId={selfId}
         initialOnlineState={initialOnlineState}
-        paused={paused || settingsOverlayOpen || minimized}
+        paused={paused || settingsOverlayOpen}
         settings={settings}
         skipCountdown={skipCountdown}
         onHudUpdate={setHud}
@@ -647,14 +653,18 @@ export default function App() {
             if (canvasMode === 'online') {
               multiplayerClient.rematchRoom();
             } else {
-              launchOfflineMatch(selectedRole, selectedMode, false);
+              launchOfflineMatch(selectedRole, matchResult.mode, false);
             }
           }}
           onRematch={() => {
             if (canvasMode === 'online') {
               multiplayerClient.rematchRoom();
+            } else if (isOneVsOneMode(matchResult.mode)) {
+              const selfRow = matchResult.players.find((p) => p.id === selfId);
+              const nextRole = getOppositeRole(selfRow?.role ?? selectedRole);
+              launchOfflineMatch(nextRole, matchResult.mode, false);
             } else {
-              launchOfflineMatch(selectedRole, selectedMode, false);
+              launchOfflineMatch(selectedRole, matchResult.mode, false);
             }
           }}
           onMainMenu={handleReturnToMenu}
@@ -698,18 +708,10 @@ export default function App() {
       {/* 19. How-to-Play Tutorial */}
       {screen === 'tutorial' && <TutorialScreen onBack={handleReturnToMenu} />}
 
-      {/* Side Fullscreen & Minimize/Restore Dock */}
+      {/* Top-Right Single Full Screen / Minimize Toggle */}
       {screen !== 'splash' && (
         <ViewportControls
-          minimized={minimized}
           immersive={immersive}
-          inMatch={screen === 'gameplay' || screen === 'countdown'}
-          role={screen === 'gameplay' || screen === 'countdown' ? hud.role : selectedRole}
-          timeRemaining={hud.timeRemaining}
-          onToggleMinimize={() => {
-            gameAudio.playClick();
-            setMinimized((m) => !m);
-          }}
           onImmersiveChange={setImmersive}
         />
       )}

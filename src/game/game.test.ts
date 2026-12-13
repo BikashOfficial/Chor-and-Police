@@ -9,13 +9,21 @@ import {
   FLASHLIGHT_FOV_RAD,
   isTargetVisibleToPolice,
 } from './raycast';
-import { CASH_VALUES, evaluateMatchEnd, spawnCashForMatch } from './rules';
+import {
+  CASH_VALUES,
+  DEFAULT_CUSTOMIZATION,
+  evaluateMatchEnd,
+  getOppositeRole,
+  isOneVsOneMode,
+  spawnCashForMatch,
+  swapLobbyRolesFromLastMatch,
+} from './rules';
 import {
   createMatchSimulation,
   filterStateForViewer,
   stepMatchSimulation,
 } from './simulation';
-import type { PlayerInputState } from './types';
+import type { LobbyPlayer, PlayerInputState } from './types';
 
 test('all 4 heist maps pass full BFS connectivity validation (spawns, cash, patrol waypoints)', () => {
   for (const map of MAP_LIST) {
@@ -301,4 +309,50 @@ test('cash spawns at distinct valid reachable non-overlapping random locations e
     const sigB = matchB.map((c) => `${Math.round(c.x)},${Math.round(c.y)}`).sort().join('|');
     assert.notEqual(sigA, sigB, `${map.id} produced identical cash placements across different seeds`);
   }
+});
+
+test('1v1 rematch swaps Thief to Police and Police to Thief including auto-assigned players', () => {
+  assert.equal(isOneVsOneMode('classic-1v1'), true);
+  assert.equal(isOneVsOneMode('offline-practice'), true);
+  assert.equal(isOneVsOneMode('private-room'), true);
+  assert.equal(isOneVsOneMode('cash-rush'), false);
+  assert.equal(isOneVsOneMode('team-heist'), false);
+
+  assert.equal(getOppositeRole('police'), 'thief');
+  assert.equal(getOppositeRole('thief'), 'police');
+
+  const lobbyPlayers: LobbyPlayer[] = [
+    {
+      id: 'p1',
+      name: 'Host',
+      role: 'auto',
+      ready: true,
+      isHost: true,
+      customization: { ...DEFAULT_CUSTOMIZATION },
+    },
+    {
+      id: 'p2',
+      name: 'Guest',
+      role: 'auto',
+      ready: true,
+      isHost: false,
+      customization: { ...DEFAULT_CUSTOMIZATION },
+    },
+  ];
+
+  // Match 1 actual roles: p1 played Police, p2 played Thief
+  swapLobbyRolesFromLastMatch(lobbyPlayers, [
+    { id: 'p1', role: 'police' },
+    { id: 'p2', role: 'thief' },
+  ]);
+  assert.equal(lobbyPlayers[0].role, 'thief', 'Police player must become Thief on rematch');
+  assert.equal(lobbyPlayers[1].role, 'police', 'Thief player must become Police on rematch');
+
+  // Match 2 rematch swaps back again
+  swapLobbyRolesFromLastMatch(lobbyPlayers, [
+    { id: 'p1', role: 'thief' },
+    { id: 'p2', role: 'police' },
+  ]);
+  assert.equal(lobbyPlayers[0].role, 'police');
+  assert.equal(lobbyPlayers[1].role, 'thief');
 });
