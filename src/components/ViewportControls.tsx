@@ -152,7 +152,9 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
       role="toolbar"
       aria-label="Screen size controls"
       data-testid="viewport-side-dock"
-      className="fixed top-1/2 -translate-y-1/2 z-[45] flex flex-col gap-1.5 p-1 rounded-2xl bg-[#0b1020]/88 border-2 border-white/25 shadow-xl pointer-events-auto"
+      className={`fixed z-[45] flex flex-col gap-1.5 p-1 rounded-2xl bg-[#0b1020]/88 border-2 border-white/25 shadow-xl pointer-events-auto ${
+        inMatch ? 'viewport-dock-match' : 'top-1/2 -translate-y-1/2'
+      }`}
       style={{
         right: 'calc(env(safe-area-inset-right, 0px) + 6px)',
       }}
@@ -163,7 +165,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
         aria-label={isFullscreenActive ? 'Exit fullscreen' : 'Enter fullscreen'}
         title={isFullscreenActive ? 'Exit Fullscreen' : 'Full Screen'}
         onClick={handleToggleFullscreen}
-        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform active:scale-95 ${
+        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-transform active:scale-95 ${
           isFullscreenActive
             ? 'bg-amber-400 text-[#0b1020] border border-amber-200'
             : 'bg-slate-800/95 text-white hover:bg-slate-700 border border-slate-600/80'
@@ -178,7 +180,7 @@ export const ViewportControls: React.FC<ViewportControlsProps> = ({
         aria-label="Minimize game"
         title="Minimize Game"
         onClick={handleToggleMinimize}
-        className="w-10 h-10 rounded-xl bg-slate-800/95 text-white hover:bg-slate-700 border border-slate-600/80 flex items-center justify-center transition-transform active:scale-95"
+        className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800/95 text-white hover:bg-slate-700 border border-slate-600/80 flex items-center justify-center transition-transform active:scale-95"
       >
         <Minus className="w-4 h-4 text-slate-200" />
       </button>

@@ -18,7 +18,7 @@ import {
   SprintRunnerIcon,
   ThiefMaskIcon,
 } from './GameIcons';
-import { VirtualJoystick } from './VirtualJoystick';
+import { VirtualJoystick, type ControlScale } from './VirtualJoystick';
 
 export interface HudSnapshot {
   phase: SimPhase;
@@ -64,15 +64,73 @@ function formatTimer(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function detectControlScale(): ControlScale {
+  if (typeof window === 'undefined') return 'desktop';
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const isCoarse =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+  if (h <= 520) return 'mobile-landscape';
+  if (w < 640) return 'mobile-portrait';
+  if (w <= 1220 || isCoarse) return 'tablet';
+  return 'desktop';
+}
+
+interface ArcGeometry {
+  containerW: number;
+  containerH: number;
+  offsetRight: number;
+  offsetBottom: number;
+  primarySize: number;
+  secondarySize: number;
+  secALeft: { right: number; bottom: number };
+  secBTop: { right: number; bottom: number };
+}
+
+const ARC_GEOMETRY: Record<Exclude<ControlScale, 'desktop'>, ArcGeometry> = {
+  'mobile-landscape': {
+    containerW: 162,
+    containerH: 148,
+    offsetRight: 24,
+    offsetBottom: 18,
+    primarySize: 76,
+    secondarySize: 60,
+    secALeft: { right: 92, bottom: 4 },
+    secBTop: { right: 66, bottom: 78 },
+  },
+  'mobile-portrait': {
+    containerW: 168,
+    containerH: 156,
+    offsetRight: 20,
+    offsetBottom: 30,
+    primarySize: 82,
+    secondarySize: 64,
+    secALeft: { right: 98, bottom: 6 },
+    secBTop: { right: 72, bottom: 86 },
+  },
+  tablet: {
+    containerW: 194,
+    containerH: 182,
+    offsetRight: 40,
+    offsetBottom: 40,
+    primarySize: 94,
+    secondarySize: 72,
+    secALeft: { right: 112, bottom: 8 },
+    secBTop: { right: 82, bottom: 100 },
+  },
+};
+
 interface AbilityButtonProps {
   label: string;
   keyHint: string;
   cooldownLeft: number;
   cooldownMax: number;
+  size: number;
   active?: boolean;
   primary?: boolean;
   highlight?: boolean;
-  compact?: boolean;
+  showKeyHint?: boolean;
   onTrigger: () => void;
   children: React.ReactNode;
 }
@@ -82,16 +140,16 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
   keyHint,
   cooldownLeft,
   cooldownMax,
+  size,
   active = false,
   primary = false,
   highlight = false,
-  compact = false,
+  showKeyHint = false,
   onTrigger,
   children,
 }) => {
   const onCooldown = cooldownLeft > 0.05;
   const pct = onCooldown ? Math.min(1, cooldownLeft / Math.max(0.1, cooldownMax)) : 0;
-  const size = primary ? (compact ? 74 : 86) : compact ? 58 : 68;
   const r = size / 2 - 4;
   const circ = 2 * Math.PI * r;
 
@@ -108,7 +166,7 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
       onClick={(e) => {
         e.currentTarget.blur();
       }}
-      className="pointer-events-auto relative rounded-full flex flex-col items-center justify-center touch-none select-none transition-transform active:scale-95"
+      className="pointer-events-auto relative rounded-full flex flex-col items-center justify-center touch-none select-none transition-transform active:scale-92"
       style={{
         width: size,
         height: size,
@@ -118,15 +176,15 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
             : 'linear-gradient(180deg, #fbbf24 0%, #d97706 100%)'
           : active
             ? 'linear-gradient(180deg, #38bdf8 0%, #2563eb 100%)'
-            : 'rgba(13, 19, 36, 0.88)',
+            : 'rgba(13, 19, 36, 0.9)',
         border: primary
           ? '3.5px solid #ffffff'
           : active
             ? '3px solid #fde047'
-            : '3px solid rgba(255, 255, 255, 0.82)',
+            : '3px solid rgba(255, 255, 255, 0.85)',
         boxShadow: highlight
           ? '0 0 0 4px rgba(253, 224, 71, 0.55), 0 8px 18px rgba(0,0,0,0.55)'
-          : '0 6px 16px rgba(0, 0, 0, 0.5)',
+          : '0 6px 16px rgba(0, 0, 0, 0.52)',
         opacity: onCooldown ? 0.72 : 1,
       }}
     >
@@ -157,7 +215,13 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
         {children}
         <span
           className={`font-display font-bold tracking-wide hud-text-stroke-sm ${
-            primary ? 'text-[10px] sm:text-[11px] mt-0.5' : 'text-[8.5px] sm:text-[9px] mt-0.5 text-slate-100'
+            primary
+              ? size >= 88
+                ? 'text-[11px] mt-0.5'
+                : 'text-[10px] mt-0.5'
+              : size >= 68
+                ? 'text-[9.5px] mt-0.5 text-slate-100'
+                : 'text-[8.5px] mt-0.5 text-slate-100'
           }`}
         >
           {label.toUpperCase()}
@@ -171,9 +235,11 @@ const AbilityButton: React.FC<AbilityButtonProps> = ({
       )}
 
       {/* Keybind badge (desktop only) */}
-      <span className="hidden lg:flex absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded-md bg-[#0b1020] border border-white/60 text-[10px] font-mono-num font-bold text-slate-200 leading-none">
-        {keyHint}
-      </span>
+      {showKeyHint && (
+        <span className="hidden lg:flex absolute -top-1.5 -right-1 px-1.5 py-0.5 rounded-md bg-[#0b1020] border border-white/60 text-[10px] font-mono-num font-bold text-slate-200 leading-none">
+          {keyHint}
+        </span>
+      )}
     </button>
   );
 };
@@ -192,28 +258,28 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
   onTriggerSecondary,
   onTriggerAction,
 }) => {
-  const [compactControls, setCompactControls] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return window.innerWidth < 768 || window.innerHeight < 500;
-  });
+  const [controlScale, setControlScale] = useState<ControlScale>(() => detectControlScale());
 
   useEffect(() => {
-    const update = () => {
-      setCompactControls(window.innerWidth < 768 || window.innerHeight < 500);
-    };
+    const update = () => setControlScale(detectControlScale());
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
   }, []);
 
   const isPolice = hud.role === 'police';
   const timerRed = hud.timeRemaining <= 10;
   const timerOrange = !timerRed && hud.timeRemaining <= 30;
   const showJoystick = settings.joystickMode !== 'off';
+  const isTouchLayout = controlScale !== 'desktop';
 
   return (
     <div className="fixed inset-0 pointer-events-none z-20 flex flex-col justify-between hud-safe-pad">
-      {/* TOP BAR: Compact mobile-first perimeter clusters (NO minimap!) */}
-      <div className="flex items-start justify-between gap-1.5 sm:gap-2 w-full">
+      {/* TOP BAR: Compact perimeter clusters (NO minimap!) */}
+      <div className="relative z-30 flex items-start justify-between gap-1.5 sm:gap-2 w-full">
         {/* Top-Left: Pause, Settings, Mute & Role Banner */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
@@ -348,209 +414,235 @@ export const GameplayHUD: React.FC<GameplayHUDProps> = ({
         </div>
       )}
 
-      {/* BOTTOM ROW: Virtual Joystick (left), Control Hint (center), Ergonomic Thumb-Arc Abilities (right) */}
-      <div className="flex items-end justify-between w-full gap-2 pb-0.5">
-        {/* Bottom-Left: Virtual Joystick */}
-        <div className="flex items-end pl-0.5 sm:pl-1">
-          {showJoystick && <VirtualJoystick onVectorChange={onJoystickMove} />}
+      {/* FLOATING LEFT THUMB ZONE VIRTUAL JOYSTICK */}
+      {showJoystick && (
+        <VirtualJoystick scale={controlScale} onVectorChange={onJoystickMove} />
+      )}
+
+      {/* DESKTOP BOTTOM-CENTER CONTROL HINT */}
+      {!isTouchLayout && settings.showControlsHint && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 hidden xl:flex items-center gap-2 text-xs font-semibold text-white/85 hud-text-stroke-sm pointer-events-none whitespace-nowrap">
+          <span>WASD / Arrows Move</span>
+          <span aria-hidden="true">·</span>
+          <span>Shift Sprint</span>
+          <span aria-hidden="true">·</span>
+          <span>{isPolice ? 'E Scan' : 'E Sneak'}</span>
+          <span aria-hidden="true">·</span>
+          <span>{isPolice ? 'Space Capture' : 'Space Decoy'}</span>
+          <span aria-hidden="true">·</span>
+          <span>Esc Pause</span>
         </div>
+      )}
 
-        {/* Bottom-Center: Flat single-line desktop control hint */}
-        {settings.showControlsHint && (
-          <div className="hidden lg:flex items-center gap-2 text-xs font-semibold text-white/85 hud-text-stroke-sm pb-1">
-            <span>WASD / Arrows Move</span>
-            <span aria-hidden="true">·</span>
-            <span>Shift Sprint</span>
-            <span aria-hidden="true">·</span>
-            <span>{isPolice ? 'E Scan' : 'E Sneak'}</span>
-            <span aria-hidden="true">·</span>
-            <span>{isPolice ? 'Space Capture' : 'Space Decoy'}</span>
-            <span aria-hidden="true">·</span>
-            <span>Esc Pause</span>
-          </div>
-        )}
+      {/* RIGHT THUMB ERGONOMIC ABILITY CLUSTER (Mobile Portrait, Mobile Landscape & Tablet) */}
+      {isTouchLayout ? (
+        (() => {
+          const g = ARC_GEOMETRY[controlScale];
+          const secIconClass = controlScale === 'tablet' ? 'w-6 h-6' : 'w-5 h-5';
+          const priIconClass = controlScale === 'tablet' ? 'w-9 h-9' : 'w-8 h-8';
 
-        {/* Bottom-Right: Ergonomic Mobile Thumb-Arc Cluster (compact) / Horizontal Row (desktop) */}
-        {compactControls ? (
-          <div
-            data-testid="mobile-ability-arc"
-            className="relative shrink-0"
-            style={{ width: 146, height: 132 }}
-          >
-            {isPolice ? (
-              <>
-                {/* Upper-left thumb-arc: Scan */}
-                <div className="absolute" style={{ right: 64, bottom: 70 }}>
-                  <AbilityButton
-                    label="Scan"
-                    keyHint="E"
-                    cooldownLeft={hud.secondaryCooldownLeft}
-                    cooldownMax={POLICE_SCAN_COOLDOWN}
-                    active={hud.secondaryActive}
-                    compact
-                    onTrigger={onTriggerSecondary}
-                  >
-                    <FlashlightScanIcon className="w-5 h-5 text-amber-200" />
-                  </AbilityButton>
-                </div>
+          return (
+            <div
+              data-testid="mobile-ability-arc"
+              data-control-scale={controlScale}
+              className="fixed z-30 pointer-events-none"
+              style={{
+                width: g.containerW,
+                height: g.containerH,
+                right: `calc(env(safe-area-inset-right, 0px) + ${g.offsetRight}px)`,
+                bottom: `calc(env(safe-area-inset-bottom, 0px) + ${g.offsetBottom}px)`,
+              }}
+            >
+              {isPolice ? (
+                <>
+                  {/* Upper-left thumb-arc: Scan */}
+                  <div className="absolute" style={{ right: g.secBTop.right, bottom: g.secBTop.bottom }}>
+                    <AbilityButton
+                      label="Scan"
+                      keyHint="E"
+                      size={g.secondarySize}
+                      cooldownLeft={hud.secondaryCooldownLeft}
+                      cooldownMax={POLICE_SCAN_COOLDOWN}
+                      active={hud.secondaryActive}
+                      onTrigger={onTriggerSecondary}
+                    >
+                      <FlashlightScanIcon className={`${secIconClass} text-amber-200`} />
+                    </AbilityButton>
+                  </div>
 
-                {/* Left of primary: Sprint */}
-                <div className="absolute" style={{ right: 84, bottom: 4 }}>
-                  <AbilityButton
-                    label="Sprint"
-                    keyHint="Shift"
-                    cooldownLeft={hud.sprintCooldownLeft}
-                    cooldownMax={POLICE_SPRINT_COOLDOWN}
-                    active={hud.sprintActive}
-                    compact
-                    onTrigger={onTriggerSprint}
-                  >
-                    <SprintRunnerIcon className="w-5 h-5 text-white" />
-                  </AbilityButton>
-                </div>
+                  {/* Left of primary: Sprint */}
+                  <div className="absolute" style={{ right: g.secALeft.right, bottom: g.secALeft.bottom }}>
+                    <AbilityButton
+                      label="Sprint"
+                      keyHint="Shift"
+                      size={g.secondarySize}
+                      cooldownLeft={hud.sprintCooldownLeft}
+                      cooldownMax={POLICE_SPRINT_COOLDOWN}
+                      active={hud.sprintActive}
+                      onTrigger={onTriggerSprint}
+                    >
+                      <SprintRunnerIcon className={`${secIconClass} text-white`} />
+                    </AbilityButton>
+                  </div>
 
-                {/* Corner anchor: Capture */}
-                <div className="absolute" style={{ right: 0, bottom: 0 }}>
-                  <AbilityButton
-                    label="Capture"
-                    keyHint="Space"
-                    cooldownLeft={hud.actionCooldownLeft}
-                    cooldownMax={POLICE_CAPTURE_COOLDOWN}
-                    primary
-                    highlight={hud.captureReadyInRange}
-                    compact
-                    onTrigger={onTriggerAction}
-                  >
-                    <HandcuffsIcon className="w-8 h-8" />
-                  </AbilityButton>
-                </div>
-              </>
-            ) : (
-              <>
-                {/* Upper-left thumb-arc: Sneak */}
-                <div className="absolute" style={{ right: 64, bottom: 70 }}>
-                  <AbilityButton
-                    label="Sneak"
-                    keyHint="E"
-                    cooldownLeft={0}
-                    cooldownMax={1}
-                    active={hud.secondaryActive}
-                    compact
-                    onTrigger={onTriggerSecondary}
-                  >
-                    <SneakIcon className="w-5 h-5 text-white" />
-                  </AbilityButton>
-                </div>
+                  {/* Natural thumb anchor: Capture */}
+                  <div className="absolute" style={{ right: 0, bottom: 0 }}>
+                    <AbilityButton
+                      label="Capture"
+                      keyHint="Space"
+                      size={g.primarySize}
+                      cooldownLeft={hud.actionCooldownLeft}
+                      cooldownMax={POLICE_CAPTURE_COOLDOWN}
+                      primary
+                      highlight={hud.captureReadyInRange}
+                      onTrigger={onTriggerAction}
+                    >
+                      <HandcuffsIcon className={priIconClass} />
+                    </AbilityButton>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {/* Upper-left thumb-arc: Sneak */}
+                  <div className="absolute" style={{ right: g.secBTop.right, bottom: g.secBTop.bottom }}>
+                    <AbilityButton
+                      label="Sneak"
+                      keyHint="E"
+                      size={g.secondarySize}
+                      cooldownLeft={0}
+                      cooldownMax={1}
+                      active={hud.secondaryActive}
+                      onTrigger={onTriggerSecondary}
+                    >
+                      <SneakIcon className={`${secIconClass} text-white`} />
+                    </AbilityButton>
+                  </div>
 
-                {/* Left of primary: Decoy */}
-                <div className="absolute" style={{ right: 84, bottom: 4 }}>
-                  <AbilityButton
-                    label="Decoy"
-                    keyHint="Space"
-                    cooldownLeft={hud.actionCooldownLeft}
-                    cooldownMax={THIEF_DECOY_COOLDOWN}
-                    compact
-                    onTrigger={onTriggerAction}
-                  >
-                    <DecoySoundIcon className="w-5 h-5 text-sky-300" />
-                  </AbilityButton>
-                </div>
+                  {/* Left of primary: Decoy */}
+                  <div className="absolute" style={{ right: g.secALeft.right, bottom: g.secALeft.bottom }}>
+                    <AbilityButton
+                      label="Decoy"
+                      keyHint="Space"
+                      size={g.secondarySize}
+                      cooldownLeft={hud.actionCooldownLeft}
+                      cooldownMax={THIEF_DECOY_COOLDOWN}
+                      onTrigger={onTriggerAction}
+                    >
+                      <DecoySoundIcon className={`${secIconClass} text-sky-300`} />
+                    </AbilityButton>
+                  </div>
 
-                {/* Corner anchor: Sprint */}
-                <div className="absolute" style={{ right: 0, bottom: 0 }}>
-                  <AbilityButton
-                    label="Sprint"
-                    keyHint="Shift"
-                    cooldownLeft={hud.sprintCooldownLeft}
-                    cooldownMax={THIEF_SPRINT_COOLDOWN}
-                    active={hud.sprintActive}
-                    primary
-                    compact
-                    onTrigger={onTriggerSprint}
-                  >
-                    <SprintRunnerIcon className="w-7 h-7 text-white" />
-                  </AbilityButton>
-                </div>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-end gap-3.5 pr-1">
-            {isPolice ? (
-              <>
-                <AbilityButton
-                  label="Scan"
-                  keyHint="E"
-                  cooldownLeft={hud.secondaryCooldownLeft}
-                  cooldownMax={POLICE_SCAN_COOLDOWN}
-                  active={hud.secondaryActive}
-                  onTrigger={onTriggerSecondary}
-                >
-                  <FlashlightScanIcon className="w-6 h-6 text-amber-200" />
-                </AbilityButton>
+                  {/* Natural thumb anchor: Sprint */}
+                  <div className="absolute" style={{ right: 0, bottom: 0 }}>
+                    <AbilityButton
+                      label="Sprint"
+                      keyHint="Shift"
+                      size={g.primarySize}
+                      cooldownLeft={hud.sprintCooldownLeft}
+                      cooldownMax={THIEF_SPRINT_COOLDOWN}
+                      active={hud.sprintActive}
+                      primary
+                      onTrigger={onTriggerSprint}
+                    >
+                      <SprintRunnerIcon className={`${priIconClass} text-white`} />
+                    </AbilityButton>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()
+      ) : (
+        <div
+          data-control-scale="desktop"
+          className="fixed right-6 bottom-6 z-30 flex items-end gap-3.5 pointer-events-none"
+        >
+          {isPolice ? (
+            <>
+              <AbilityButton
+                label="Scan"
+                keyHint="E"
+                size={68}
+                showKeyHint
+                cooldownLeft={hud.secondaryCooldownLeft}
+                cooldownMax={POLICE_SCAN_COOLDOWN}
+                active={hud.secondaryActive}
+                onTrigger={onTriggerSecondary}
+              >
+                <FlashlightScanIcon className="w-6 h-6 text-amber-200" />
+              </AbilityButton>
 
-                <AbilityButton
-                  label="Sprint"
-                  keyHint="Shift"
-                  cooldownLeft={hud.sprintCooldownLeft}
-                  cooldownMax={POLICE_SPRINT_COOLDOWN}
-                  active={hud.sprintActive}
-                  onTrigger={onTriggerSprint}
-                >
-                  <SprintRunnerIcon className="w-6 h-6 text-white" />
-                </AbilityButton>
+              <AbilityButton
+                label="Sprint"
+                keyHint="Shift"
+                size={68}
+                showKeyHint
+                cooldownLeft={hud.sprintCooldownLeft}
+                cooldownMax={POLICE_SPRINT_COOLDOWN}
+                active={hud.sprintActive}
+                onTrigger={onTriggerSprint}
+              >
+                <SprintRunnerIcon className="w-6 h-6 text-white" />
+              </AbilityButton>
 
-                <AbilityButton
-                  label="Capture"
-                  keyHint="Space"
-                  cooldownLeft={hud.actionCooldownLeft}
-                  cooldownMax={POLICE_CAPTURE_COOLDOWN}
-                  primary
-                  highlight={hud.captureReadyInRange}
-                  onTrigger={onTriggerAction}
-                >
-                  <HandcuffsIcon className="w-9 h-9" />
-                </AbilityButton>
-              </>
-            ) : (
-              <>
-                <AbilityButton
-                  label="Sneak"
-                  keyHint="E"
-                  cooldownLeft={0}
-                  cooldownMax={1}
-                  active={hud.secondaryActive}
-                  onTrigger={onTriggerSecondary}
-                >
-                  <SneakIcon className="w-6 h-6 text-white" />
-                </AbilityButton>
+              <AbilityButton
+                label="Capture"
+                keyHint="Space"
+                size={88}
+                showKeyHint
+                cooldownLeft={hud.actionCooldownLeft}
+                cooldownMax={POLICE_CAPTURE_COOLDOWN}
+                primary
+                highlight={hud.captureReadyInRange}
+                onTrigger={onTriggerAction}
+              >
+                <HandcuffsIcon className="w-9 h-9" />
+              </AbilityButton>
+            </>
+          ) : (
+            <>
+              <AbilityButton
+                label="Sneak"
+                keyHint="E"
+                size={68}
+                showKeyHint
+                cooldownLeft={0}
+                cooldownMax={1}
+                active={hud.secondaryActive}
+                onTrigger={onTriggerSecondary}
+              >
+                <SneakIcon className="w-6 h-6 text-white" />
+              </AbilityButton>
 
-                <AbilityButton
-                  label="Decoy"
-                  keyHint="Space"
-                  cooldownLeft={hud.actionCooldownLeft}
-                  cooldownMax={THIEF_DECOY_COOLDOWN}
-                  onTrigger={onTriggerAction}
-                >
-                  <DecoySoundIcon className="w-6 h-6 text-sky-300" />
-                </AbilityButton>
+              <AbilityButton
+                label="Decoy"
+                keyHint="Space"
+                size={68}
+                showKeyHint
+                cooldownLeft={hud.actionCooldownLeft}
+                cooldownMax={THIEF_DECOY_COOLDOWN}
+                onTrigger={onTriggerAction}
+              >
+                <DecoySoundIcon className="w-6 h-6 text-sky-300" />
+              </AbilityButton>
 
-                <AbilityButton
-                  label="Sprint"
-                  keyHint="Shift"
-                  cooldownLeft={hud.sprintCooldownLeft}
-                  cooldownMax={THIEF_SPRINT_COOLDOWN}
-                  active={hud.sprintActive}
-                  primary
-                  onTrigger={onTriggerSprint}
-                >
-                  <SprintRunnerIcon className="w-8 h-8 text-white" />
-                </AbilityButton>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+              <AbilityButton
+                label="Sprint"
+                keyHint="Shift"
+                size={88}
+                showKeyHint
+                cooldownLeft={hud.sprintCooldownLeft}
+                cooldownMax={THIEF_SPRINT_COOLDOWN}
+                active={hud.sprintActive}
+                primary
+                onTrigger={onTriggerSprint}
+              >
+                <SprintRunnerIcon className="w-8 h-8 text-white" />
+              </AbilityButton>
+            </>
+          )}
+        </div>
+      )}
 
       {/* PAUSE MODAL */}
       {paused && (

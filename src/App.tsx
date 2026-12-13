@@ -367,7 +367,7 @@ export default function App() {
     setMpBusy(false);
     if (resp.ok && resp.room) {
       setRoom(resp.room);
-      setSelfId(multiplayerClient.selfId);
+      setSelfId(resp.selfId || multiplayerClient.selfId);
       setScreen('lobby');
     } else {
       setMpError(resp.error ?? 'Could not create private room.');
@@ -388,7 +388,7 @@ export default function App() {
     setMpBusy(false);
     if (resp.ok && resp.room) {
       setRoom(resp.room);
-      setSelfId(multiplayerClient.selfId);
+      setSelfId(resp.selfId || multiplayerClient.selfId);
       setScreen('lobby');
     } else {
       setMpError(resp.error ?? 'Could not join room.');
@@ -517,6 +517,7 @@ export default function App() {
           onOpenFriends={() => {
             gameAudio.playClick();
             setMpError(null);
+            multiplayerClient.connect();
             setScreen('create-room');
           }}
           onOpenScreen={(target) => {

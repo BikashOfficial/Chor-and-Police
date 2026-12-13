@@ -307,12 +307,23 @@ function leaveCurrentRoom(io: SocketIOServer, socket: Socket) {
 
 async function bootstrapServer() {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json());
 
   const httpServer = createHttpServer(app);
   const io = new SocketIOServer(httpServer, {
-    cors: { origin: '*' },
-    transports: ['websocket', 'polling'],
+    path: '/socket.io/',
+    cors: { origin: '*', methods: ['GET', 'POST'] },
+    transports: ['polling', 'websocket'],
+    allowUpgrades: true,
+    pingInterval: 20000,
+    pingTimeout: 25000,
+    connectTimeout: 15000,
+    cookie: false,
+  });
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, rooms: rooms.size });
   });
 
   // REST API: Leaderboard
@@ -356,7 +367,7 @@ async function bootstrapServer() {
           role: Role | 'auto';
           customization?: PlayerCustomization;
         },
-        ack?: (resp: { ok: boolean; room?: RoomInfo; error?: string }) => void,
+        ack?: (resp: { ok: boolean; room?: RoomInfo; selfId?: string; error?: string }) => void,
       ) => {
         leaveCurrentRoom(io, socket);
         const code = generateRoomCode();
@@ -393,7 +404,7 @@ async function bootstrapServer() {
         socket.join(code);
 
         const info = serializeRoom(room);
-        ack?.({ ok: true, room: info });
+        ack?.({ ok: true, room: info, selfId: socket.id });
         io.to(code).emit('room:updated', info);
       },
     );
@@ -407,7 +418,7 @@ async function bootstrapServer() {
           role?: Role | 'auto';
           customization?: PlayerCustomization;
         },
-        ack?: (resp: { ok: boolean; room?: RoomInfo; error?: string }) => void,
+        ack?: (resp: { ok: boolean; room?: RoomInfo; selfId?: string; error?: string }) => void,
       ) => {
         const cleanCode = (payload.code || '').trim().toUpperCase();
         const room = rooms.get(cleanCode);
@@ -438,7 +449,7 @@ async function bootstrapServer() {
         socket.join(cleanCode);
 
         const info = serializeRoom(room);
-        ack?.({ ok: true, room: info });
+        ack?.({ ok: true, room: info, selfId: socket.id });
         io.to(cleanCode).emit('room:updated', info);
       },
     );
@@ -614,7 +625,11 @@ async function bootstrapServer() {
   } else {
     const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/socket.io') || req.path.startsWith('/api')) {
+        next();
+        return;
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

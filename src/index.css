@@ -220,14 +220,17 @@
     padding-bottom: 0.45rem !important;
     font-size: 0.8rem !important;
   }
+}
 
-  .joystick-ring-responsive {
-    width: 102px !important;
-    height: 102px !important;
-  }
+/* Keep the side Fullscreen/Minimize dock safely above right-thumb controls during matches */
+.viewport-dock-match {
+  top: 34%;
+  transform: translateY(-50%);
+}
 
-  .joystick-knob-responsive {
-    width: 42px !important;
-    height: 42px !important;
+@media (max-height: 520px) {
+  .viewport-dock-match {
+    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    transform: none;
   }
 }
